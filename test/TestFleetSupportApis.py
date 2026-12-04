@@ -10,6 +10,7 @@ import requests
 
 from DroneBridgeCommercialSupportSuite import (
     DBOtaStage,
+    db_api_ota_perform_www_update,
     db_api_ota_update_device,
     db_api_update_settings,
     db_settings_from_csv,
@@ -113,6 +114,55 @@ class TestFleetSupportApis(unittest.TestCase):
             [call.args[0] for call in session.post.call_args_list],
         )
         self.assertEqual(DBOtaStage.COMPLETE, progress[-1].stage)
+
+    @patch("DroneBridgeCommercialSupportSuite.requests.post")
+    def test_batch_www_reports_http_200_rejection(self, post):
+        """The batch helper returns False when the device rejects WWW in an HTTP 200 response."""
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["Content-Type"] = "text/html"
+        response._content = b'{"status": "failed", "msg": "HTTP OTA www update failed!"}'
+        post.return_value = response
+
+        with tempfile.TemporaryDirectory(dir=".") as directory:
+            www = Path(directory) / "www.bin"
+            www.write_bytes(b"www")
+            self.assertFalse(db_api_ota_perform_www_update("http://192.168.1.42/", www))
+
+        post.assert_called_once_with("http://192.168.1.42/update/www", data=b"www")
+
+    @patch("DroneBridgeCommercialSupportSuite.time.sleep")
+    @patch("DroneBridgeCommercialSupportSuite.db_api_get_json", return_value={"esp_chip_model": 5})
+    def test_fleet_ota_stops_on_http_200_www_rejection(self, _get_json, sleep):
+        """A WWW rejection ends fleet OTA before the wait or firmware POST."""
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["Content-Type"] = "text/html"
+        response._content = b'{"status": "failed", "msg": "HTTP OTA www update failed!"}'
+        session = Mock()
+        session.post.return_value = response
+        progress = []
+
+        with tempfile.TemporaryDirectory(dir=".") as directory:
+            root = Path(directory)
+            www = root / "www.bin"
+            firmware = root / "db_esp32.bin"
+            www.write_bytes(b"www")
+            firmware.write_bytes(b"firmware")
+            result = db_api_ota_update_device(
+                session, "192.168.1.42", www_path=www, firmware_path=firmware,
+                progress_callback_fn=progress.append, logger=Mock(),
+            )
+
+        self.assertFalse(result.success)
+        self.assertEqual(DBOtaStage.UPLOADING_WWW, result.stage)
+        self.assertEqual("HTTP OTA www update failed!", result.message)
+        self.assertEqual(DBOtaStage.FAILED, progress[-1].stage)
+        self.assertEqual(
+            ["http://192.168.1.42/update/www"],
+            [call.args[0] for call in session.post.call_args_list],
+        )
+        sleep.assert_not_called()
 
     @patch("DroneBridgeCommercialSupportSuite.db_api_get_json", return_value={"esp_chip_model": 99})
     def test_ota_rejects_unsupported_chip(self, _get_json):

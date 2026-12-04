@@ -1751,9 +1751,22 @@ def db_api_reset_static_ip(_drone_bridge_url: str) -> bool:
         return False
 
 
+def _www_ota_failure_message(response: requests.Response) -> str | None:
+    """Return the device's rejection message, including for JSON sent as text/html."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return None
+
+    if isinstance(payload, dict) and payload.get("status") == "failed":
+        message = payload.get("msg")
+        return message if isinstance(message, str) and message else "Web interface update failed"
+    return None
+
+
 def db_api_ota_perform_www_update(_drone_bridge_url, _path_www_file) -> bool:
     """
-    Updates the web interface using the www.bin doing an OTA firmware update.
+    Upload www.bin and return False if HTTP or the device reports failure.
 
     :param _drone_bridge_url: IP address of the ESP32. e.g. "http://192.168.10.4/"
     :param _path_www_file: File path to www file (.bin) that you want to upload
@@ -1769,6 +1782,11 @@ def db_api_ota_perform_www_update(_drone_bridge_url, _path_www_file) -> bool:
 
     # Send the POST request
     response = requests.post(url, data=file_data)
+
+    failure_message = _www_ota_failure_message(response)
+    if failure_message is not None:
+        print(f"Web interface update rejected: {failure_message}")
+        return False
 
     # Check if the request was successful
     if response.status_code == 200:
@@ -2265,7 +2283,8 @@ def db_api_ota_update_device(
     Either provide ``release_path`` so chip-specific binaries can be resolved,
     or provide both ``www_path`` and ``firmware_path``. The function validates
     all files before uploading and reports byte progress through the optional
-    callback. A successful firmware upload causes the ESP32 to reboot.
+    callback. If the device rejects the WWW upload, the firmware upload is skipped.
+    A successful firmware upload causes the ESP32 to reboot.
 
     :param session: Requests session used for REST calls.
     :param device_ip: ESP32 IPv4 address or hostname without protocol.
@@ -2342,8 +2361,13 @@ def db_api_ota_update_device(
             return DBOtaUpdateResult(
                 device_ip, False, stage, str(exc), chip_id, str(resolved_www), str(resolved_firmware)
             )
+        message = None
         if response.status_code != 200:
             message = f"{path.name} upload failed with HTTP {response.status_code}"
+        elif stage == DBOtaStage.UPLOADING_WWW:
+            message = _www_ota_failure_message(response)
+
+        if message is not None:
             emit(DBOtaStage.FAILED, message=message)
             return DBOtaUpdateResult(
                 device_ip, False, stage, message, chip_id, str(resolved_www), str(resolved_firmware)
