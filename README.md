@@ -93,7 +93,8 @@ work already in flight uses the existing timeouts and retry limits. Devices
 already shown in the fleet stay visible and continue their configured stats polling.
 
 During an **OTA Firmware Upgrade**, the strip above the fleet table shows progress
-for the batch. Open **Details** for each target's stage, upload percentage, or
+for the batch. Starting an upgrade stops active discovery, including recurring
+scans; use **Scan for Devices** to start it again. Open **Details** for each target's stage, upload percentage, or
 failure reason. The **Parallel updates** field defaults to 20, and **Cancel Queued**
 stops upgrades that have yet to start while active upgrades finish. **Accepted**
 means the device accepted the firmware upload and is expected to reboot. The final

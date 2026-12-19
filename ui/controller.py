@@ -2040,6 +2040,8 @@ class FleetController(QObject):
         if not self._operation_available():
             return
 
+        if self._scanning_enabled:
+            self.toggleScanning()
         self._ota_pending_options = {
             "records": records,
             "workers": max(1, min(workers, 64)),
@@ -2291,6 +2293,8 @@ class FleetController(QObject):
         """Create and launch a bounded OTA worker."""
         if not self._operation_available():
             return
+        if self._scanning_enabled:
+            self.toggleScanning()
         options = {
             "release_path": release_path,
             "www_path": www_path,

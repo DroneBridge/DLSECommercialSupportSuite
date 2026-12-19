@@ -1933,6 +1933,37 @@ class TestFleetUI(unittest.TestCase):
                 [record.identity for record in call.args[0]],
             )
 
+    def test_starting_ota_stops_active_discovery(self):
+        """OTA cancels discovery and discards results arriving after cancellation."""
+        self.controller.pool.start = Mock()
+        record = DeviceRecord(identity="A", ip="192.168.1.2")
+        self.controller.source_model.upsert_many([record])
+        self.controller.toggleScanning()
+        scan = self.controller.pool.start.call_args.args[0]
+        self.controller._launch_ota([record], Path("release"), None, None, 1, "", True)
+
+        self.assertFalse(self.controller.scanning)
+        self.assertFalse(self.controller.scan_timer.isActive())
+        self.assertTrue(scan.cancel_event.is_set())
+        scan.signals.finished.emit([DeviceRecord(identity="late", ip="192.168.1.3")])
+        self.assertIsNone(self.controller.source_model.record_by_identity("late"))
+        self.assertEqual(2, self.controller.pool.start.call_count)
+
+    def test_ota_release_preparation_stops_active_discovery(self):
+        """Release preparation cancels the active scan before resolving a release."""
+        self.controller.pool.start = Mock()
+        self.controller.source_model.upsert_many([DeviceRecord(identity="A", ip="192.168.1.2")])
+        self.controller._ota_release_lookup["release"] = {"id": "release"}
+        self.controller.toggleScanning()
+        scan = self.controller.pool.start.call_args.args[0]
+
+        self.controller.startOtaFromRelease("release", "", "", 1, "visible")
+
+        self.assertFalse(self.controller.scanning)
+        self.assertTrue(scan.cancel_event.is_set())
+        self.assertFalse(self.controller.scan_timer.isActive())
+        self.assertEqual("ota release", self.controller.activeOperation)
+
     def test_ota_status_strip_batches_progress_and_retains_cancelled_summary(self):
         """The strip expands, cancels queued targets, and persists until dismissed."""
         self._enter_main_screen()
