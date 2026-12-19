@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.2
+
+### Added
+
+- A MAVFTP example for transferring flight-controller files over UDP or TCP.
+
+### Changed
+
+- Starting a Fleet Manager OTA firmware upgrade stops active discovery and
+  recurring scans.
+
+### Fixed
+
+- OTA updates stop if the web filesystem update fails, avoiding an application
+  firmware update after an unsuccessful filesystem upload.
+- License-server checks no longer report an incorrect status when the log
+  directory is not writable.
+- Improved the MAVSDK flight-controller log download example.
+
 ## 1.2.1
 
 ### Added
