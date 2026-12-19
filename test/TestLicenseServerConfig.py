@@ -86,6 +86,18 @@ class TestLicenseServerConfig(unittest.TestCase):
 
     @patch("DroneBridgeCommercialSupportSuite.DBLogger")
     @patch("DroneBridgeCommercialSupportSuite.requests.get")
+    def test_logging_failure_does_not_change_server_status(self, request_get, logger):
+        """An unwritable log directory cannot turn a successful probe into an error."""
+        logger.return_value.log.side_effect = PermissionError("log directory is read-only")
+        request_get.return_value = Mock(status_code=200)
+        self.assertTrue(db_is_dlse_lic_server_available())
+        request_get.return_value = Mock(status_code=503)
+        self.assertFalse(db_is_dlse_lic_server_available())
+        request_get.side_effect = requests.ConnectionError("offline")
+        self.assertFalse(db_is_dlse_lic_server_available())
+
+    @patch("DroneBridgeCommercialSupportSuite.DBLogger")
+    @patch("DroneBridgeCommercialSupportSuite.requests.get")
     def test_request_license_file_uses_local_base_url(self, request_get, _logger):
         """License downloads use the derived endpoint for a local test server."""
         response = Mock(status_code=200)

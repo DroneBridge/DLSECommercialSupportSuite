@@ -421,6 +421,8 @@ dlse-reboot --force-rest --subnetmask "192.168.1.0/24" --http-timeout 1.0 --http
 *   **`example_esp32_get_license.py`**: Standalone script to request a license file using an activation key.
 *   **`example_esp32_ota_update.py`**: Performs an Over-The-Air (OTA) firmware update for all detected ESP32 DLSE devices. Turn off Skybrush Live to allow port binding by the script
 *   **`example_esp32_download_log.py`** & **`example_esp32_download_log_MAVSDK.py`**: Examples for downloading logs from the flight controller via the ESP32 bridge.
+*   **`example_esp32_download_file_MAVFTP.py`**: Downloads or uploads a selected flight-controller file over MAVFTP via UDP or TCP and reports throughput. The script requires MAVFTP support on the target; downloads may use up to roughly twice the file size in RAM while pymavlink finalizes them. Failed uploads may leave a partial remote file.
+    For example, upload `benchmark.bin` with `python example_esp32_download_file_MAVFTP.py /logs/benchmark.bin --upload-from benchmark.bin --connection tcp:192.168.1.105:5760`. Set `--write-size` to compare upload block sizes.
 
 
 # OpenAPI Description

@@ -889,6 +889,18 @@ class TestFleetUI(unittest.TestCase):
         self.controller.checkLicenseServer()
         self.controller.pool.start.assert_called_once()
 
+    def test_license_server_check_recovers_after_offline_result(self):
+        """Both screens receive the next successful check after an offline result."""
+        self.controller.pool.start = Mock()
+        self.controller.checkLicenseServer()
+        worker = self.controller.pool.start.call_args.args[0]
+        worker.signals.finished.emit(False)
+        self.assertEqual("offline", self.controller.licenseStatus)
+        self.controller.checkLicenseServer()
+        worker = self.controller.pool.start.call_args.args[0]
+        worker.signals.finished.emit(True)
+        self.assertEqual("online", self.controller.licenseStatus)
+
     def test_stats_poll_interval_and_overlap_guard(self):
         """Stats rounds target two seconds and cannot overlap."""
         self.assertEqual(2_000, self.controller.stats_timer.interval())

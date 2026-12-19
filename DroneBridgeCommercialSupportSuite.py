@@ -302,20 +302,30 @@ def db_is_dlse_lic_server_available(lic_server_address: str = DLSE_LICENSE_SERVE
         ``DLSE_LICENSE_SERVER_BASE_URL``. A full ``/api/license/generate`` URL is
         accepted for compatibility with existing callers.
     :return: ``True`` when the server responds with a non-5xx status, otherwise
-        ``False`` for server errors or request failures.
+        ``False`` for server errors or request failures. An unavailable log file
+        does not change the result of the check.
     """
     logger = DBLogger()
     lic_server_address = db_build_dlse_license_generate_url(lic_server_address)
     try:
         response = requests.get(lic_server_address, timeout=5)
         if response.status_code < 500:
-            logger.log(f"✅ License server is reachable")
+            try:
+                logger.log("✅ License server is reachable")
+            except OSError:
+                pass
             return True
         else:
-            logger.log(f"❌ License server returned status code: {response.status_code}")
+            try:
+                logger.log(f"❌ License server returned status code: {response.status_code}")
+            except OSError:
+                pass
             return False
     except requests.RequestException as e:
-        logger.log(f"❌ License server not available: {e}")
+        try:
+            logger.log(f"❌ License server not available: {e}")
+        except OSError:
+            pass
         return False
 
 def db_api_get_dlse_releases(token: str, base_url: str = DLSE_LICENSE_SERVER_BASE_URL) -> list[DBDLSERelease] | None:
